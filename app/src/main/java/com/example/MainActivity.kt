@@ -71,9 +71,7 @@ import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.StudentsScreen
 import com.example.ui.theme.HozoorTheme
 import com.example.viewmodel.AttendanceViewModel
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 
 enum class AppTab(
@@ -88,19 +86,21 @@ enum class AppTab(
         unselectedIcon = Icons.Outlined.Checklist,
         testTag = "tab_attendance"
     ),
+
     REPORTS(
         labelRes = R.string.nav_reports,
         selectedIcon = Icons.Rounded.Assessment,
         unselectedIcon = Icons.Outlined.Assessment,
         testTag = "tab_reports"
     ),
+
     STUDENTS(
         labelRes = R.string.nav_students,
         selectedIcon = Icons.Rounded.Groups,
         unselectedIcon = Icons.Outlined.Groups,
         testTag = "tab_students"
     )
-)
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -171,7 +171,9 @@ fun AuthenticatedShell(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.statusBars,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState)
+            },
             topBar = {
                 TopAppBar(
                     title = {
@@ -224,7 +226,9 @@ fun AuthenticatedShell(
                                         contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(tab.labelRes)) },
+                                label = {
+                                    Text(stringResource(tab.labelRes))
+                                },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -238,7 +242,9 @@ fun AuthenticatedShell(
                     .padding(innerPadding)
             ) {
                 if (useNavigationRail) {
-                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                    NavigationRail(
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
                         AppTab.entries.forEach { tab ->
                             val selected = currentTab == tab
                             NavigationRailItem(
@@ -250,7 +256,9 @@ fun AuthenticatedShell(
                                         contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(tab.labelRes)) },
+                                label = {
+                                    Text(stringResource(tab.labelRes))
+                                },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -302,6 +310,7 @@ fun AuthenticatedShell(
 
                             is UiState.Success -> {
                                 val screenData = state.data
+
                                 when (currentTab) {
                                     AppTab.ATTENDANCE -> AttendanceScreen(
                                         data = screenData,
