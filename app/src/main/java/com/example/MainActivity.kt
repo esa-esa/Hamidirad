@@ -1,3 +1,4 @@
+
 package com.example
 
 import android.os.Bundle
@@ -47,29 +48,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import com.example.data.AttendanceRepository
 import com.example.model.AttendanceStatus
 import com.example.model.UiState
-import com.example.ui.auth.AuthScreen
-import com.example.ui.auth.signOut
 import com.example.ui.screens.AttendanceScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.StudentsScreen
@@ -77,12 +73,8 @@ import com.example.ui.theme.HozoorTheme
 import com.example.viewmodel.AttendanceViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 
 enum class AppTab(
     val labelRes: Int,
@@ -108,15 +100,7 @@ enum class AppTab(
         unselectedIcon = Icons.Outlined.Groups,
         testTag = "tab_students"
     )
-}
-
-internal fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
-    val listener = FirebaseAuth.AuthStateListener { auth ->
-        trySend(auth.currentUser)
-    }
-    addAuthStateListener(listener)
-    awaitClose { removeAuthStateListener(listener) }
-}
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,20 +115,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AppContent(auth: FirebaseAuth = Firebase.auth) {
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
-    val user = currentUser
-
-    if (user == null) {
-        AuthScreen(onAuthSuccess = {})
-    } else {
-        key(user.uid) {
-            AuthenticatedShell(
-                currentUserId = user.uid,
-                userEmail = user.email.orEmpty()
-            )
-        }
-    }
+fun AppContent() {
+    AuthenticatedShell(
+        currentUserId = "local_user",
+        userEmail = ""
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,10 +128,6 @@ fun AuthenticatedShell(
     currentUserId: String,
     userEmail: String
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
-
     val viewModel: AttendanceViewModel = viewModel(
         key = currentUserId,
         factory = viewModelFactory {
@@ -222,7 +193,7 @@ fun AuthenticatedShell(
                     actions = {
                         IconButton(
                             onClick = {
-                                signOut(credentialManager = credentialManager, scope = scope)
+                                FirebaseAuth.getInstance().signOut()
                             },
                             modifier = Modifier.testTag("sign_out_button")
                         ) {
@@ -313,6 +284,7 @@ fun AuthenticatedShell(
                                     }
                                 }
                             }
+
                             is UiState.Error -> {
                                 Box(
                                     modifier = Modifier
@@ -327,6 +299,7 @@ fun AuthenticatedShell(
                                     )
                                 }
                             }
+
                             is UiState.Success -> {
                                 val screenData = state.data
                                 when (currentTab) {
@@ -351,8 +324,11 @@ fun AuthenticatedShell(
                                                 recordsByStudentId = recMap
                                             )
                                         },
-                                        onNavigateToStudents = { currentTab = AppTab.STUDENTS }
+                                        onNavigateToStudents = {
+                                            currentTab = AppTab.STUDENTS
+                                        }
                                     )
+
                                     AppTab.REPORTS -> ReportsScreen(
                                         data = screenData,
                                         selectedDate = selectedDate,
@@ -366,6 +342,7 @@ fun AuthenticatedShell(
                                         onSelectReportRange = viewModel::selectReportRange,
                                         onEmitMessage = viewModel::emitMessage
                                     )
+
                                     AppTab.STUDENTS -> StudentsScreen(
                                         data = screenData,
                                         selectedGrade = selectedGrade,
@@ -378,7 +355,10 @@ fun AuthenticatedShell(
                                         onAddStudent = viewModel::addStudent,
                                         onUpdateStudent = viewModel::updateStudent,
                                         onDeleteStudent = { student ->
-                                            viewModel.deleteStudent(student, screenData.allRecordsUnfiltered)
+                                            viewModel.deleteStudent(
+                                                student,
+                                                screenData.allRecordsUnfiltered
+                                            )
                                         },
                                         onConfirmExcelImport = { rows, replace, skipped ->
                                             viewModel.importStudentsFromExcel(
