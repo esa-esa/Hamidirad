@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStudent(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.firstName is string &&
+             data.firstName.size() >= 1 &&
+             data.firstName.size() <= 80 &&
+             data.lastName is string &&
+             data.lastName.size() >= 1 &&
+             data.lastName.size() <= 80 &&
+             data.grade is string &&
+             data.grade.size() >= 1 &&
+             data.grade.size() <= 50 &&
+             data.className is string &&
+             data.className.size() >= 1 &&
+             data.className.size() <= 50 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidPeriodStatus(status) {
+      return status is string && status in ['UNMARKED', 'PRESENT', 'ABSENT'];
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string &&
+             dateKey.size() == 10 &&
+             dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidAttendance(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             isValidId(data.studentId) &&
+             isValidDateKey(data.dateKey) &&
+             isValidPeriodStatus(data.p1) &&
+             isValidPeriodStatus(data.p2) &&
+             isValidPeriodStatus(data.p3) &&
+             isValidPeriodStatus(data.p4) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/students/{studentId} {
+      allow get: if isOwner(userId) && isValidId(studentId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(studentId) &&
+                       incoming().keys().hasAll(['userId', 'firstName', 'lastName', 'grade', 'className', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'firstName', 'lastName', 'grade', 'className', 'createdAt', 'updatedAt']) &&
+                       isValidStudent(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(studentId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidStudent(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'grade', 'className', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(studentId);
+    }
+
+    match /users/{userId}/attendance/{recordId} {
+      allow get: if isOwner(userId) && isValidId(recordId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().keys().hasAll(['userId', 'studentId', 'dateKey', 'p1', 'p2', 'p3', 'p4', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'studentId', 'dateKey', 'p1', 'p2', 'p3', 'p4', 'createdAt', 'updatedAt']) &&
+                       isValidAttendance(incoming());
+      allow update: if isOwner(userId) &&
+                       isValidId(recordId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().studentId == existing().studentId &&
+                       incoming().dateKey == existing().dateKey &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidAttendance(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['p1', 'p2', 'p3', 'p4', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(recordId);
+    }
+  }
+}

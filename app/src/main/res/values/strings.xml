@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">حضور و غیاب</string>
+    <string name="nav_attendance">حضور و غیاب</string>
+    <string name="nav_reports">گزارش غیبت</string>
+    <string name="nav_students">دانش‌آموزان</string>
+    <string name="sign_in_title">دفتر حضور و غیاب هوشمند</string>
+    <string name="sign_in_subtitle">فهرست دانش‌آموزان را از اکسل وارد کنید، حضور و غیاب ۴ زنگی را با تاریخ شمسی ثبت کنید و گزارش PDF یا اکسل بگیرید.</string>
+    <string name="sign_in_google">ورود با حساب گوگل</string>
+    <string name="sign_out">خروج</string>
+    <string name="upload_excel">آپلود فایل اکسل</string>
+    <string name="download_sample_excel">دریافت فایل نمونه اکسل</string>
+    <string name="export_pdf">خروجی PDF</string>
+    <string name="export_excel">خروجی اکسل</string>
+</resources>

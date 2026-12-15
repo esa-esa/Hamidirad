@@ -1,0 +1,102 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "A student imported from Excel or added manually, scoped to the authenticated teacher",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning teacher"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "Student first name (نام)"
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Student last name (نام خانوادگی)"
+        },
+        "grade": {
+          "type": "string",
+          "description": "Student grade level (پایه)"
+        },
+        "className": {
+          "type": "string",
+          "description": "Student class name or section (کلاس)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "firstName", "lastName", "grade", "className", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily 4-period attendance record for a student on a specific Jalali date",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning teacher"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "ID of the student document"
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Jalali date key in YYYY-MM-DD format (e.g., 1405-09-24)"
+        },
+        "p1": {
+          "type": "string",
+          "enum": ["UNMARKED", "PRESENT", "ABSENT"],
+          "description": "Period 1 attendance status"
+        },
+        "p2": {
+          "type": "string",
+          "enum": ["UNMARKED", "PRESENT", "ABSENT"],
+          "description": "Period 2 attendance status"
+        },
+        "p3": {
+          "type": "string",
+          "enum": ["UNMARKED", "PRESENT", "ABSENT"],
+          "description": "Period 3 attendance status"
+        },
+        "p4": {
+          "type": "string",
+          "enum": ["UNMARKED", "PRESENT", "ABSENT"],
+          "description": "Period 4 attendance status"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": ["userId", "studentId", "dateKey", "p1", "p2", "p3", "p4", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Students owned by a teacher"
+    },
+    "/users/{userId}/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily 4-period Jalali attendance records owned by a teacher"
+    }
+  }
+}

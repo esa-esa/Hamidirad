@@ -1,0 +1,6 @@
+{
+  "name": "حضور و غیاب",
+  "description": "برنامه مدیریت حضور و غیاب دانش‌آموزان با تقویم شمسی، وارد کردن لیست از فایل اکسل، چهار تیک روزانه و گزارش غیبت با خروجی PDF و Excel",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
