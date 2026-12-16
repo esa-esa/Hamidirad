@@ -1,6 +1,5 @@
 package com.example.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AttendanceRepository
@@ -12,7 +11,6 @@ import com.example.model.UiState
 import com.example.util.ImportedStudentRow
 import com.example.util.JalaliCalendar
 import com.example.util.JalaliDate
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +23,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 enum class ReportRangeFilter(val label: String) {
     ALL("کل سوابق"),
@@ -44,8 +43,7 @@ data class AttendanceScreenData(
 )
 
 class AttendanceViewModel(
-    private val repository: AttendanceRepository,
-    private val currentUserId: String
+    private val repository: AttendanceRepository
 ) : ViewModel() {
 
     private val _selectedDate = MutableStateFlow(JalaliCalendar.today())
@@ -69,28 +67,18 @@ class AttendanceViewModel(
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _messages.asSharedFlow()
 
-    private val studentsStream = repository.observeStudents(currentUserId)
+    private val studentsStream = repository.observeStudents()
         .map<List<Student>, UiState<List<Student>>> { UiState.Success(it) }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing students", rootError)
-            emit(UiState.Error(rootError.message ?: "خطا در دریافت لیست دانش‌آموزان"))
+            if (error is CancellationException) throw error
+            emit(UiState.Error(error.message ?: "خطا در خواندن لیست دانش‌آموزان"))
         }
 
-    private val attendanceStream = repository.observeAllAttendance(currentUserId)
+    private val attendanceStream = repository.observeAllAttendance()
         .map<List<AttendanceRecord>, UiState<List<AttendanceRecord>>> { UiState.Success(it) }
         .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing attendance", rootError)
-            emit(UiState.Error(rootError.message ?: "خطا در دریافت سوابق حضور و غیاب"))
+            if (error is CancellationException) throw error
+            emit(UiState.Error(error.message ?: "خطا در خواندن سوابق حضور و غیاب"))
         }
 
     private val filterFlow = combine(
@@ -139,9 +127,8 @@ class AttendanceViewModel(
                     .filter { it.dateKey == selectedKey }
                     .associateBy { it.studentId }
 
-                val today = JalaliCalendar.today()
                 val weekKeys = JalaliCalendar.weekDaysOf(filters.date).map { it.dateKey }.toSet()
-                val monthPrefix = "%04d-%02d-".format(java.util.Locale.US, filters.date.year, filters.date.month)
+                val monthPrefix = "%04d-%02d-".format(Locale.US, filters.date.year, filters.date.month)
 
                 val rangeRecords = when (filters.range) {
                     ReportRangeFilter.ALL -> records
@@ -257,8 +244,7 @@ class AttendanceViewModel(
                 p1 = p1,
                 p2 = p2,
                 p3 = p3,
-                p4 = p4,
-                existingRecord = existingRecord
+                p4 = p4
             )
             result.onFailure {
                 _messages.tryEmit("خطا در ذخیره حضور و غیاب: ${it.localizedMessage ?: "نامشخص"}")
@@ -268,8 +254,7 @@ class AttendanceViewModel(
 
     fun setAllPeriodsForStudent(
         student: Student,
-        targetStatus: AttendanceStatus,
-        existingRecord: AttendanceRecord?
+        targetStatus: AttendanceStatus
     ) {
         viewModelScope.launch {
             val result = repository.setAttendanceRecord(
@@ -278,8 +263,7 @@ class AttendanceViewModel(
                 p1 = targetStatus,
                 p2 = targetStatus,
                 p3 = targetStatus,
-                p4 = targetStatus,
-                existingRecord = existingRecord
+                p4 = targetStatus
             )
             result.onFailure {
                 _messages.tryEmit("خطا در ثبت وضعیت دانش‌آموز: ${it.localizedMessage ?: "نامشخص"}")
@@ -289,8 +273,7 @@ class AttendanceViewModel(
 
     fun markFilteredStudentsForDay(
         students: List<Student>,
-        targetStatus: AttendanceStatus,
-        recordsByStudentId: Map<String, AttendanceRecord>
+        targetStatus: AttendanceStatus
     ) {
         if (students.isEmpty()) return
         viewModelScope.launch {
@@ -298,8 +281,7 @@ class AttendanceViewModel(
             val result = repository.markStudentsForDayBatch(
                 students = students,
                 dateKey = _selectedDate.value.dateKey,
-                targetStatus = targetStatus,
-                existingRecordsByStudentId = recordsByStudentId
+                targetStatus = targetStatus
             )
             _isBusy.value = false
             result.onSuccess {
@@ -341,11 +323,10 @@ class AttendanceViewModel(
         }
     }
 
-    fun deleteStudent(student: Student, allRecords: List<AttendanceRecord>) {
+    fun deleteStudent(student: Student) {
         viewModelScope.launch {
             _isBusy.value = true
-            val relatedIds = allRecords.filter { it.studentId == student.id }.map { it.id }
-            val result = repository.deleteStudent(student.id, relatedIds)
+            val result = repository.deleteStudent(student.id)
             _isBusy.value = false
             result.onSuccess {
                 _messages.tryEmit("دانش‌آموز «${student.fullName}» حذف شد.")
@@ -358,12 +339,11 @@ class AttendanceViewModel(
     fun importStudentsFromExcel(
         rows: List<ImportedStudentRow>,
         replaceExisting: Boolean,
-        existingStudents: List<Student>,
         skippedRows: Int
     ) {
         viewModelScope.launch {
             _isBusy.value = true
-            val result = repository.importStudentsBatch(rows, replaceExisting, existingStudents)
+            val result = repository.importStudentsBatch(rows, replaceExisting)
             _isBusy.value = false
             result.onSuccess { count ->
                 val countFa = JalaliCalendar.toPersianDigits(count.toString())
@@ -390,7 +370,6 @@ class AttendanceViewModel(
     )
 
     private companion object {
-        const val TAG = "AttendanceVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }

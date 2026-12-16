@@ -1,4 +1,3 @@
-
 package com.example
 
 import android.os.Bundle
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Groups
@@ -30,7 +28,6 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -45,7 +42,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,12 +54,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import com.example.data.AttendanceRepository
+import com.example.data.local.AppDatabase
 import com.example.model.AttendanceStatus
 import com.example.model.UiState
 import com.example.ui.screens.AttendanceScreen
@@ -71,8 +68,6 @@ import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.StudentsScreen
 import com.example.ui.theme.HozoorTheme
 import com.example.viewmodel.AttendanceViewModel
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 
 enum class AppTab(
     val labelRes: Int,
@@ -86,14 +81,12 @@ enum class AppTab(
         unselectedIcon = Icons.Outlined.Checklist,
         testTag = "tab_attendance"
     ),
-
     REPORTS(
         labelRes = R.string.nav_reports,
         selectedIcon = Icons.Rounded.Assessment,
         unselectedIcon = Icons.Outlined.Assessment,
         testTag = "tab_reports"
     ),
-
     STUDENTS(
         labelRes = R.string.nav_students,
         selectedIcon = Icons.Rounded.Groups,
@@ -108,36 +101,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             HozoorTheme {
-                AppContent()
+                HozoorApp()
             }
         }
     }
 }
 
-@Composable
-fun AppContent() {
-    AuthenticatedShell(
-        currentUserId = "local_user",
-        userEmail = ""
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AuthenticatedShell(
-    currentUserId: String,
-    userEmail: String
-) {
+fun HozoorApp() {
     val viewModel: AttendanceViewModel = viewModel(
-        key = currentUserId,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                AttendanceViewModel(AttendanceRepository(db), currentUserId)
+                val db = AppDatabase.getInstance(app)
+                AttendanceViewModel(AttendanceRepository(db))
             }
         }
     )
@@ -171,9 +151,7 @@ fun AuthenticatedShell(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             contentWindowInsets = WindowInsets.statusBars,
-            snackbarHost = {
-                SnackbarHost(hostState = snackbarHostState)
-            },
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             topBar = {
                 TopAppBar(
                     title = {
@@ -183,25 +161,10 @@ fun AuthenticatedShell(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
-                            if (userEmail.isNotBlank()) {
-                                Text(
-                                    text = userEmail,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                FirebaseAuth.getInstance().signOut()
-                            },
-                            modifier = Modifier.testTag("sign_out_button")
-                        ) {
-                            Icon(
-                                Icons.AutoMirrored.Rounded.Logout,
-                                contentDescription = stringResource(R.string.sign_out)
+                            Text(
+                                text = selectedDate.fullFormatted,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     },
@@ -226,9 +189,7 @@ fun AuthenticatedShell(
                                         contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = {
-                                    Text(stringResource(tab.labelRes))
-                                },
+                                label = { Text(stringResource(tab.labelRes)) },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -242,9 +203,7 @@ fun AuthenticatedShell(
                     .padding(innerPadding)
             ) {
                 if (useNavigationRail) {
-                    NavigationRail(
-                        modifier = Modifier.fillMaxHeight()
-                    ) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
                         AppTab.entries.forEach { tab ->
                             val selected = currentTab == tab
                             NavigationRailItem(
@@ -256,9 +215,7 @@ fun AuthenticatedShell(
                                         contentDescription = stringResource(tab.labelRes)
                                     )
                                 },
-                                label = {
-                                    Text(stringResource(tab.labelRes))
-                                },
+                                label = { Text(stringResource(tab.labelRes)) },
                                 modifier = Modifier.testTag(tab.testTag)
                             )
                         }
@@ -292,7 +249,6 @@ fun AuthenticatedShell(
                                     }
                                 }
                             }
-
                             is UiState.Error -> {
                                 Box(
                                     modifier = Modifier
@@ -301,16 +257,14 @@ fun AuthenticatedShell(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "خطا در ارتباط با پایگاه داده:\n${state.message}",
+                                        text = "خطا در بارگذاری اطلاعات:\n${state.message}",
                                         color = MaterialTheme.colorScheme.error,
                                         textAlign = TextAlign.Center
                                     )
                                 }
                             }
-
                             is UiState.Success -> {
                                 val screenData = state.data
-
                                 when (currentTab) {
                                     AppTab.ATTENDANCE -> AttendanceScreen(
                                         data = screenData,
@@ -325,19 +279,17 @@ fun AuthenticatedShell(
                                         onSelectGrade = viewModel::selectGrade,
                                         onSelectClassName = viewModel::selectClassName,
                                         onTogglePeriod = viewModel::togglePeriod,
-                                        onSetAllPeriodsForStudent = viewModel::setAllPeriodsForStudent,
-                                        onMarkAllPresentForDay = { students, recMap ->
+                                        onSetAllPeriodsForStudent = { student, status, _ ->
+                                            viewModel.setAllPeriodsForStudent(student, status)
+                                        },
+                                        onMarkAllPresentForDay = { students, _ ->
                                             viewModel.markFilteredStudentsForDay(
                                                 students = students,
-                                                targetStatus = AttendanceStatus.PRESENT,
-                                                recordsByStudentId = recMap
+                                                targetStatus = AttendanceStatus.PRESENT
                                             )
                                         },
-                                        onNavigateToStudents = {
-                                            currentTab = AppTab.STUDENTS
-                                        }
+                                        onNavigateToStudents = { currentTab = AppTab.STUDENTS }
                                     )
-
                                     AppTab.REPORTS -> ReportsScreen(
                                         data = screenData,
                                         selectedDate = selectedDate,
@@ -351,7 +303,6 @@ fun AuthenticatedShell(
                                         onSelectReportRange = viewModel::selectReportRange,
                                         onEmitMessage = viewModel::emitMessage
                                     )
-
                                     AppTab.STUDENTS -> StudentsScreen(
                                         data = screenData,
                                         selectedGrade = selectedGrade,
@@ -364,16 +315,12 @@ fun AuthenticatedShell(
                                         onAddStudent = viewModel::addStudent,
                                         onUpdateStudent = viewModel::updateStudent,
                                         onDeleteStudent = { student ->
-                                            viewModel.deleteStudent(
-                                                student,
-                                                screenData.allRecordsUnfiltered
-                                            )
+                                            viewModel.deleteStudent(student)
                                         },
                                         onConfirmExcelImport = { rows, replace, skipped ->
                                             viewModel.importStudentsFromExcel(
                                                 rows = rows,
                                                 replaceExisting = replace,
-                                                existingStudents = screenData.students,
                                                 skippedRows = skipped
                                             )
                                         },

@@ -1,11 +1,5 @@
 package com.example.model
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
-
 enum class AttendanceStatus(val persianLabel: String) {
     UNMARKED("ثبت‌نشده"),
     PRESENT("حاضر"),
@@ -23,35 +17,25 @@ enum class AttendanceStatus(val persianLabel: String) {
     }
 }
 
-@Keep
-@IgnoreExtraProperties
 data class Student(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "",
     val firstName: String = "",
     val lastName: String = "",
     val grade: String = "",
-    val className: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val className: String = ""
 ) {
     val fullName: String
         get() = "$firstName $lastName".trim()
 }
 
-@Keep
-@IgnoreExtraProperties
 data class AttendanceRecord(
-    @DocumentId val id: String = "",
-    val userId: String = "",
+    val id: String = "",
     val studentId: String = "",
     val dateKey: String = "",
     val p1: String = AttendanceStatus.UNMARKED.name,
     val p2: String = AttendanceStatus.UNMARKED.name,
     val p3: String = AttendanceStatus.UNMARKED.name,
-    val p4: String = AttendanceStatus.UNMARKED.name,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val p4: String = AttendanceStatus.UNMARKED.name
 ) {
     fun statusOf(period: Int): AttendanceStatus = when (period) {
         1 -> AttendanceStatus.fromRaw(p1)
@@ -75,7 +59,7 @@ data class StudentAbsenceReport(
     val absentDays: Int,
     val recordedDays: Int,
     val attendancePercent: Int,
-    val absentDateDetails: List<Pair<String, Int>> // dateKey -> absent periods count
+    val absentDateDetails: List<Pair<String, Int>>
 )
 
 sealed interface UiState<out T> {
